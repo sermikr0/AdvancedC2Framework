@@ -220,6 +220,7 @@ Contributions welcome for educational improvements:
 **Author:** Saidakbarxon Maxsudxonov  
 **GitHub:** [@sermikr0](https://github.com/sermikr0)  
 **Purpose:** Educational security research  
+**Telegram:** @sermiikro  
 
 ---
 
