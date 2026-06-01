@@ -235,5 +235,6 @@ Educational License - See project for details
 **⚠️ Use this knowledge to defend, not to attack ⚠️**
 
 *Ethical security research only*
+*Fully updated soon*
 
 </div>
