@@ -1,0 +1,49 @@
+name: mergify-oidc-test
+on: [push]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exchange GitHub OIDC for Mergify token
+        id: exchange
+        run: |
+          ID_TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.mergify.com" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
+          echo "::add-mask::$ID_TOKEN"
+
+          RESPONSE=$(curl -s -X POST "https://api.mergify.com/v1/ci/oidc/exchange" \
+            -H "Content-Type: application/json" \
+            -d "{\"id_token\":\"$ID_TOKEN\"}")
+          echo "Exchange response: $RESPONSE"
+
+          MERGIFY_TOKEN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
+          echo "::add-mask::$MERGIFY_TOKEN"
+          echo "mergify_token=$MERGIFY_TOKEN" >> $GITHUB_OUTPUT
+
+      - name: Test scope - own repo
+        if: steps.exchange.outputs.mergify_token != ''
+        run: |
+          MT="${{ steps.exchange.outputs.mergify_token }}"
+          echo "=== Decode token header ==="
+          echo "$MT" | cut -d. -f2 | base64 -d 2>/dev/null | python3 -c "import sys,json; print(json.dumps(json.loads(sys.stdin.read()+'=='), indent=2))" 2>/dev/null || true
+
+          echo "=== Own repo CI data ==="
+          curl -s "https://api.mergify.com/v1/ci/sermikr0/repositories/AdvancedC2Framework/known-tests" \
+            -H "Authorization: Bearer $MT"
+
+          echo "=== Cross-org: mergifyio ==="
+          curl -s "https://api.mergify.com/v1/ci/mergifyio/repositories/mergify-cli/known-tests" \
+            -H "Authorization: Bearer $MT"
+
+          echo "=== Cross-org queues (no-auth-check endpoint) ==="
+          curl -s "https://api.mergify.com/v1/repos/mergifyio/mergify-cli/queues" \
+            -H "Authorization: Bearer $MT"
+
+          echo "=== Cross-org scopes ==="
+          curl -s "https://api.mergify.com/v1/repos/mergifyio/mergify-cli/scopes/activity" \
+            -H "Authorization: Bearer $MT"
